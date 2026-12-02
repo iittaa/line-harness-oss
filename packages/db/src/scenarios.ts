@@ -33,6 +33,8 @@ export interface ScenarioStep {
   delivery_time: string | null;
   template_id: string | null;
   on_reach_tag_id: string | null;
+  /** 本体に続けて同じ送信で送る吹き出し。JSON配列 [{type, content}]（最大4つ）。 */
+  extra_messages?: string | null;
   created_at: string;
 }
 

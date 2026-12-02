@@ -382,6 +382,14 @@ async function processSingleDelivery(
     friendId: friend.id,
   });
   const message = buildMessage(tracked.messageType, tracked.content);
+  const extras = await buildExtraMessages(currentStep.extra_messages, async (type, content) => {
+    const e = expandVariables(content, friendWithMeta, workerUrl, type, liffIdForExpand);
+    const d = await decorateForFriendPush(db, type, e, workerUrl, {
+      lineAccountId: deliveryAccountId ?? null,
+      friendId: friend.id,
+    });
+    return buildMessage(d.messageType, d.content);
+  });
   // Resolve the correct LINE client for this friend's account
   let deliveryClient = lineClient;
   if (deliveryAccountId) {
@@ -397,7 +405,7 @@ async function processSingleDelivery(
     const { LineClient: LC } = await import('@line-crm/line-sdk');
     deliveryClient = new LC(account.channel_access_token);
   }
-  await deliveryClient.pushMessage(friend.line_user_id, [message]);
+  await deliveryClient.pushMessage(friend.line_user_id, [message, ...extras]);
 
   // Log what we actually pushed: variables expanded, URLs auto-tracked, AND
   // any cleanEmptyNodes() mutation or parse-failure text fallback applied by
@@ -617,6 +625,32 @@ export function messageToLogPayload(message: Message): { messageType: string; co
     };
   }
   return { messageType: message.type, content: JSON.stringify(message) };
+}
+
+/**
+ * 段の本体に続けて、**同じ送信で**送る吹き出しを組む（最大4つ。本体と合わせてLINEの上限5つ）。
+ *
+ * 段ごとに送ると、2つ目からは別の送信になって月の通数を1つずつ使い、
+ * 友だち追加直後の無料の返信にも乗らない。1回の送信にまとめれば、返信なら無料、
+ * 配信でも1人1通で済む。中身は `[{"type":"text|image|flex","content":"..."}]`。
+ * 読めなければ本体だけ送る（配信は止めない）。
+ */
+export async function buildExtraMessages(
+  raw: string | null | undefined,
+  render: (type: string, content: string) => Promise<Message>,
+): Promise<Message[]> {
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw) as { type: string; content: unknown }[];
+    return await Promise.all(
+      list.slice(0, 4).map((m) =>
+        render(m.type, typeof m.content === 'string' ? m.content : JSON.stringify(m.content)),
+      ),
+    );
+  } catch (err) {
+    console.error('[step-delivery] extra_messages unreadable, sending main only:', err);
+    return [];
+  }
 }
 
 export function buildMessage(messageType: string, messageContent: string, altText?: string): Message {

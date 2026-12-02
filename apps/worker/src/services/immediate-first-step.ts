@@ -17,6 +17,7 @@ import {
 import { LineClient } from '@line-crm/line-sdk';
 import {
   buildMessage,
+  buildExtraMessages,
   expandVariables,
   resolveMetadata,
   messageToLogPayload,
@@ -351,10 +352,24 @@ export async function pushImmediateFirstStep(
       { lineAccountId: friend.line_account_id ?? sendAccount?.id ?? null, friendId },
     );
     const sentMessage = buildMessage(decorated.messageType, decorated.content);
+    const extras = await buildExtraMessages(firstStep.extra_messages, async (type, content) => {
+      const e = expandVariables(
+        content,
+        { ...friend, metadata: resolvedMeta } as Parameters<typeof expandVariables>[1],
+        ctx.workerUrl,
+        type,
+        sendAccount?.liff_id ?? null,
+      );
+      const d = await decorateForFriendPush(db, type, e, ctx.workerUrl, {
+        lineAccountId: friend.line_account_id ?? sendAccount?.id ?? null,
+        friendId,
+      });
+      return buildMessage(d.messageType, d.content);
+    });
 
     try {
       if (options?.reply) {
-        await options.reply.client.replyMessage(options.reply.replyToken, [sentMessage]);
+        await options.reply.client.replyMessage(options.reply.replyToken, [sentMessage, ...extras]);
       } else {
         const pushTarget = options?.targetLineUserId ?? friend.line_user_id;
         if (!pushTarget) {
@@ -366,7 +381,7 @@ export async function pushImmediateFirstStep(
         // どのアカウントにも解決できなければ env が最後の砦。
         const accessToken = sendAccount?.channel_access_token || ctx.defaultAccessToken;
         const lineClient = new LineClient(accessToken);
-        await lineClient.pushMessage(pushTarget, [sentMessage]);
+        await lineClient.pushMessage(pushTarget, [sentMessage, ...extras]);
       }
     } catch (err) {
       // The message never left LINE's API — release so the cron retries on

@@ -48,7 +48,8 @@ vi.mock('@line-crm/line-sdk', () => ({
 const stepDeliveryMocks = vi.hoisted(() => ({
   evaluateCondition: vi.fn(async (_db: unknown, _friendId: string, _step: { id: string }) => true),
 }));
-vi.mock('./step-delivery.js', () => ({
+vi.mock('./step-delivery.js', async (importOriginal) => ({
+  buildExtraMessages: (await importOriginal<typeof import('./step-delivery.js')>()).buildExtraMessages,
   buildMessage: vi.fn((type: string, content: string) => ({ type, text: content })),
   expandVariables: vi.fn((content: string) => content),
   resolveMetadata: vi.fn(async () => ({})),
@@ -383,6 +384,28 @@ describe("mode 'every-click' — click-campaign re-delivery", () => {
 });
 
 describe('reply option — webhook follow sends via the free reply token', () => {
+  it('sends extra_messages in the same reply (one free send, not one per bubble)', async () => {
+    dbMocks.getScenarioById.mockResolvedValue({
+      id: 'scn-1',
+      is_active: 1,
+      delivery_mode: 'relative',
+      steps: [{ ...STEP1, extra_messages: JSON.stringify([{ type: 'text', content: 'second' }, { type: 'text', content: 'third' }]) }, STEP2],
+    });
+    const replyClient = { replyMessage: vi.fn().mockResolvedValue({}) };
+    const { db } = makeDb();
+    const sent = await pushImmediateFirstStep(db, 'friend-1', 'scn-1', ctx, {
+      enrollment: { id: 'fs-1', current_step_order: 0 },
+      reply: { client: replyClient, replyToken: 'rt-1' },
+    });
+    expect(sent).toBe(true);
+    expect(replyClient.replyMessage).toHaveBeenCalledTimes(1);
+    expect(replyClient.replyMessage).toHaveBeenCalledWith('rt-1', [
+      { type: 'text', text: 'welcome!' },
+      { type: 'text', text: 'second' },
+      { type: 'text', text: 'third' },
+    ]);
+  });
+
   it('sends with replyMessage, never constructs a push client, and logs delivery_type=reply', async () => {
     const { LineClient } = await import('@line-crm/line-sdk');
     const replyClient = { replyMessage: vi.fn().mockResolvedValue({}) };
