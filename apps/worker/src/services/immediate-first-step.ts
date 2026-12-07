@@ -402,23 +402,27 @@ export async function pushImmediateFirstStep(
     // Log what was actually delivered (post buildMessage normalization) so
     // the cooldown above sees it on subsequent calls and the dashboard chat
     // view mirrors LINE 1:1. delivery_type mirrors the send channel.
-    const logPayload = messageToLogPayload(sentMessage);
-    await db
-      .prepare(
-        `INSERT INTO messages_log (id, friend_id, direction, message_type, content, broadcast_id, scenario_step_id, delivery_type, source, template_id_at_send, created_at)
-         VALUES (?, ?, 'outgoing', ?, ?, NULL, ?, ?, 'scenario', ?, ?)`,
-      )
-      .bind(
-        crypto.randomUUID(),
-        friendId,
-        logPayload.messageType,
-        logPayload.content,
-        firstStep.id,
-        options?.reply ? 'reply' : null,
-        resolved.templateIdAtSend,
-        jstNow(),
-      )
-      .run();
+    // 追加の吹き出しも1つずつ残す。時刻を1msずつずらして画面の並びを送った順にする
+    const sentAt = Date.now();
+    for (const [i, m] of [sentMessage, ...extras].entries()) {
+      const logPayload = messageToLogPayload(m);
+      await db
+        .prepare(
+          `INSERT INTO messages_log (id, friend_id, direction, message_type, content, broadcast_id, scenario_step_id, delivery_type, source, template_id_at_send, created_at)
+           VALUES (?, ?, 'outgoing', ?, ?, NULL, ?, ?, 'scenario', ?, ?)`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          friendId,
+          logPayload.messageType,
+          logPayload.content,
+          firstStep.id,
+          options?.reply ? 'reply' : null,
+          resolved.templateIdAtSend,
+          toJstString(new Date(sentAt + i)),
+        )
+        .run();
+    }
 
     await settleAfterSend();
     settleAfterSend = null;

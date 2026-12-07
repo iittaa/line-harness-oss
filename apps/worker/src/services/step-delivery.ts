@@ -11,6 +11,7 @@ import {
   getLineAccountById,
   resolveDefaultLineAccount,
   jstNow,
+  toJstString,
   computeNextDeliveryAt,
   resolveStepContent,
   addTagToFriend,
@@ -410,15 +411,18 @@ async function processSingleDelivery(
   // Log what we actually pushed: variables expanded, URLs auto-tracked, AND
   // any cleanEmptyNodes() mutation or parse-failure text fallback applied by
   // buildMessage(). Use scenario_step_id to recover the original template.
-  const logId = crypto.randomUUID();
-  const logPayload = messageToLogPayload(message);
-  await db
-    .prepare(
-      `INSERT INTO messages_log (id, friend_id, direction, message_type, content, broadcast_id, scenario_step_id, source, template_id_at_send, line_account_id, created_at)
-       VALUES (?, ?, 'outgoing', ?, ?, NULL, ?, 'scenario', ?, ?, ?)`,
-    )
-    .bind(logId, friend.id, logPayload.messageType, logPayload.content, currentStep.id, resolved.templateIdAtSend, deliveryAccountId, jstNow())
-    .run();
+  // 追加の吹き出しも1つずつ残す。時刻を1msずつずらして画面の並びを送った順にする
+  const sentAt = Date.now();
+  for (const [i, m] of [message, ...extras].entries()) {
+    const logPayload = messageToLogPayload(m);
+    await db
+      .prepare(
+        `INSERT INTO messages_log (id, friend_id, direction, message_type, content, broadcast_id, scenario_step_id, source, template_id_at_send, line_account_id, created_at)
+         VALUES (?, ?, 'outgoing', ?, ?, NULL, ?, 'scenario', ?, ?, ?)`,
+      )
+      .bind(crypto.randomUUID(), friend.id, logPayload.messageType, logPayload.content, currentStep.id, resolved.templateIdAtSend, deliveryAccountId, toJstString(new Date(sentAt + i)))
+      .run();
+  }
 
   // Determine next step (find the step after currentStep in the sorted list)
   const currentIndex = steps.indexOf(currentStep);
