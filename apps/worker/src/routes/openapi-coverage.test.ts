@@ -272,6 +272,7 @@ const KNOWN_GAPS: readonly string[] = [
   'PUT /api/chats/{id}',
   'GET /api/chats/{id}/scheduled', // 独自改造: 予約送信
   'DELETE /api/chats/scheduled/{sid}', // 独自改造: 予約送信
+  'GET /api/scheduled-messages', // 独自改造: 予約送信の一覧
   // mileage (6)
   'DELETE /api/mileage/rules/{id}',
   'GET /api/mileage/overview',

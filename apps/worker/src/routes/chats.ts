@@ -660,6 +660,25 @@ chats.get('/api/chats/:id/scheduled', async (c) => {
   return c.json({ success: true, data: results });
 });
 
+// 予約の全件（送れなかった分も出す）。lineAccountId で垢を絞れる
+chats.get('/api/scheduled-messages', async (c) => {
+  const accountId = c.req.query('lineAccountId');
+  const { results } = await c.env.DB
+    .prepare(
+      `SELECT s.id, s.friend_id AS friendId, f.display_name AS friendName, f.picture_url AS friendPictureUrl,
+              la.name AS accountName, s.message_type AS messageType, s.content, s.scheduled_at AS scheduledAt,
+              s.status, s.error
+       FROM scheduled_chat_messages s
+       JOIN friends f ON f.id = s.friend_id
+       LEFT JOIN line_accounts la ON la.id = f.line_account_id
+       WHERE s.status IN ('pending', 'failed') ${accountId ? 'AND f.line_account_id = ?' : ''}
+       ORDER BY s.scheduled_at`,
+    )
+    .bind(...(accountId ? [accountId] : []))
+    .all();
+  return c.json({ success: true, data: results });
+});
+
 // 予約の取り消し（送信前のものだけ）
 chats.delete('/api/chats/scheduled/:sid', async (c) => {
   const r = await c.env.DB
