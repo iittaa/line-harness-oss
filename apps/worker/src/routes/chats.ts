@@ -16,6 +16,7 @@ import {
   resolveDefaultLineAccount,
   updateChat,
   jstNow,
+  toJstString,
 } from '@line-crm/db';
 import type { Env } from '../index.js';
 
@@ -553,73 +554,144 @@ chats.post('/api/chats/:id/loading', async (c) => {
 });
 
 // オペレーターからメッセージ送信
+// 1通を手打ちと同じ形で送り、source='manual' で残す。予約の見回りもここを通す。
+async function deliverChatMessage(
+  env: Env['Bindings'],
+  chat: ChatLike,
+  messageType: string,
+  content: string,
+  trackLinks: boolean,
+  workerUrl: string,
+): Promise<string> {
+  const { friend, accessToken, lineAccountId } = await resolveFriendAndAccessToken(
+    env.DB,
+    chat.friend_id,
+    env.LINE_CHANNEL_ACCESS_TOKEN,
+  );
+  if (!friend) throw new Error('Friend not found');
+
+  // LINE APIでメッセージ送信
+  const { LineClient } = await import('@line-crm/line-sdk');
+  const lineClient = new LineClient(accessToken);
+
+  const { autoTrackContent, appendFriendToTrackedLinks } = await import('../services/auto-track.js');
+  let tracked = { messageType, content };
+  if (trackLinks) {
+    tracked = await autoTrackContent(env.DB, messageType, content, workerUrl, { lineAccountId });
+  }
+  // Opt-out disables raw URL wrapping, but existing tracked links still get
+  // this 1:1 recipient. Image URLs are media and must remain untouched.
+  if (tracked.messageType !== 'image') {
+    tracked.content = await appendFriendToTrackedLinks(env.DB, tracked.content, workerUrl, friend.id);
+  }
+
+  let message: Message;
+  if (tracked.messageType === 'text') {
+    message = { type: 'text', text: tracked.content };
+  } else if (tracked.messageType === 'flex') {
+    const contents = JSON.parse(tracked.content);
+    message = { type: 'flex', altText: extractFlexAltText(contents), contents };
+  } else {
+    const parsed = JSON.parse(tracked.content) as {
+      originalContentUrl: string;
+      previewImageUrl: string;
+    };
+    message = { type: 'image', originalContentUrl: parsed.originalContentUrl, previewImageUrl: parsed.previewImageUrl };
+  }
+  await lineClient.pushMessage(friend.line_user_id, [message]);
+
+  // Store exactly the payload delivered to LINE, including tracking changes.
+  const log = messageToLogPayload(message);
+  const logId = crypto.randomUUID();
+  await env.DB
+    .prepare(`INSERT INTO messages_log (id, friend_id, direction, message_type, content, source, line_account_id, created_at) VALUES (?, ?, 'outgoing', ?, ?, 'manual', ?, ?)`)
+    .bind(logId, friend.id, log.messageType, log.content, lineAccountId, jstNow())
+    .run();
+
+  // チャットの最終メッセージ日時を更新（chat.id を直接使う — friend_id で呼ばれても resolveOrCreateChat 済み）
+  await updateChat(env.DB, chat.id, { status: 'in_progress', lastMessageAt: jstNow() });
+  return logId;
+}
+
 chats.post('/api/chats/:id/send', async (c) => {
   try {
     const chatId = c.req.param('id');
     const chat = await resolveOrCreateChat(c.env.DB, chatId);
     if (!chat) return c.json({ success: false, error: 'Chat not found' }, 404);
 
-    const body = await c.req.json<{ messageType?: string; content: string; trackLinks?: boolean }>();
+    const body = await c.req.json<{ messageType?: string; content: string; trackLinks?: boolean; scheduledAt?: string }>();
     if (typeof body.content !== 'string' || !body.content) return c.json({ success: false, error: 'content is required' }, 400);
     const messageType = body.messageType ?? 'text';
     if (!['text', 'flex', 'image'].includes(messageType)) {
       return c.json({ success: false, error: 'Unsupported message type' }, 400);
     }
 
-    const { friend, accessToken, lineAccountId } = await resolveFriendAndAccessToken(
-      c.env.DB,
-      chat.friend_id,
-      c.env.LINE_CHANNEL_ACCESS_TOKEN,
-    );
-    if (!friend) return c.json({ success: false, error: 'Friend not found' }, 404);
-
-    // LINE APIでメッセージ送信
-    const { LineClient } = await import('@line-crm/line-sdk');
-    const lineClient = new LineClient(accessToken);
-
-    const sendWorkerUrl = c.env.WORKER_URL || new URL(c.req.url).origin;
-    const { autoTrackContent, appendFriendToTrackedLinks } = await import('../services/auto-track.js');
-    let tracked = { messageType, content: body.content };
-    if (body.trackLinks !== false) {
-      tracked = await autoTrackContent(c.env.DB, messageType, body.content, sendWorkerUrl, { lineAccountId });
-    }
-    // Opt-out disables raw URL wrapping, but existing tracked links still get
-    // this 1:1 recipient. Image URLs are media and must remain untouched.
-    if (tracked.messageType !== 'image') {
-      tracked.content = await appendFriendToTrackedLinks(c.env.DB, tracked.content, sendWorkerUrl, friend.id);
+    // 予約: 時刻が来たら見回り（processScheduledChatMessages）が送る
+    if (body.scheduledAt) {
+      const at = new Date(body.scheduledAt);
+      if (Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) {
+        return c.json({ success: false, error: 'scheduledAt must be a future time' }, 400);
+      }
+      const id = crypto.randomUUID();
+      await c.env.DB
+        .prepare(`INSERT INTO scheduled_chat_messages (id, friend_id, message_type, content, scheduled_at, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+        .bind(id, chat.friend_id, messageType, body.content, toJstString(at), jstNow())
+        .run();
+      return c.json({ success: true, data: { scheduled: true, id } });
     }
 
-    let message: Message;
-    if (tracked.messageType === 'text') {
-      message = { type: 'text', text: tracked.content };
-    } else if (tracked.messageType === 'flex') {
-      const contents = JSON.parse(tracked.content);
-      message = { type: 'flex', altText: extractFlexAltText(contents), contents };
-    } else {
-      const parsed = JSON.parse(tracked.content) as {
-        originalContentUrl: string;
-        previewImageUrl: string;
-      };
-      message = { type: 'image', originalContentUrl: parsed.originalContentUrl, previewImageUrl: parsed.previewImageUrl };
-    }
-    await lineClient.pushMessage(friend.line_user_id, [message]);
-
-    // Store exactly the payload delivered to LINE, including tracking changes.
-    const log = messageToLogPayload(message);
-    const logId = crypto.randomUUID();
-    await c.env.DB
-      .prepare(`INSERT INTO messages_log (id, friend_id, direction, message_type, content, source, line_account_id, created_at) VALUES (?, ?, 'outgoing', ?, ?, 'manual', ?, ?)`)
-      .bind(logId, friend.id, log.messageType, log.content, lineAccountId, jstNow())
-      .run();
-
-    // チャットの最終メッセージ日時を更新（chat.id を直接使う — friend_id で呼ばれても resolveOrCreateChat 済み）
-    await updateChat(c.env.DB, chat.id, { status: 'in_progress', lastMessageAt: jstNow() });
-
+    const workerUrl = c.env.WORKER_URL || new URL(c.req.url).origin;
+    const logId = await deliverChatMessage(c.env, chat, messageType, body.content, body.trackLinks !== false, workerUrl);
     return c.json({ success: true, data: { sent: true, messageId: logId } });
   } catch (err) {
     console.error('POST /api/chats/:id/send error:', err);
     return c.json({ success: false, error: 'Internal server error' }, 500);
   }
 });
+
+// 予約中（まだ送っていない）の一覧
+chats.get('/api/chats/:id/scheduled', async (c) => {
+  const chat = await resolveOrCreateChat(c.env.DB, c.req.param('id'));
+  if (!chat) return c.json({ success: false, error: 'Chat not found' }, 404);
+  const { results } = await c.env.DB
+    .prepare(`SELECT id, message_type AS messageType, content, scheduled_at AS scheduledAt FROM scheduled_chat_messages WHERE friend_id = ? AND status = 'pending' ORDER BY scheduled_at`)
+    .bind(chat.friend_id)
+    .all();
+  return c.json({ success: true, data: results });
+});
+
+// 予約の取り消し（送信前のものだけ）
+chats.delete('/api/chats/scheduled/:sid', async (c) => {
+  const r = await c.env.DB
+    .prepare(`UPDATE scheduled_chat_messages SET status = 'canceled' WHERE id = ? AND status = 'pending'`)
+    .bind(c.req.param('sid'))
+    .run();
+  if (!r.meta.changes) return c.json({ success: false, error: 'Not found or already sent' }, 404);
+  return c.json({ success: true, data: null });
+});
+
+// 5分ごとの見回りから呼ぶ。時刻が来た予約を1件ずつ押さえて送る
+export async function processScheduledChatMessages(env: Env['Bindings']): Promise<void> {
+  const { results } = await env.DB
+    .prepare(`SELECT id, friend_id, message_type, content FROM scheduled_chat_messages WHERE status = 'pending' AND scheduled_at <= ? ORDER BY scheduled_at LIMIT 50`)
+    .bind(jstNow())
+    .all<{ id: string; friend_id: string; message_type: string; content: string }>();
+  for (const row of results ?? []) {
+    const claim = await env.DB
+      .prepare(`UPDATE scheduled_chat_messages SET status = 'sending' WHERE id = ? AND status = 'pending'`)
+      .bind(row.id)
+      .run();
+    if (!claim.meta.changes) continue;
+    try {
+      const chat = await resolveOrCreateChat(env.DB, row.friend_id);
+      if (!chat) throw new Error('Friend not found');
+      await deliverChatMessage(env, chat, row.message_type, row.content, true, env.WORKER_URL);
+      await env.DB.prepare(`UPDATE scheduled_chat_messages SET status = 'sent', sent_at = ? WHERE id = ?`).bind(jstNow(), row.id).run();
+    } catch (err) {
+      console.error(`[scheduled-chat] send failed id=${row.id}:`, err);
+      await env.DB.prepare(`UPDATE scheduled_chat_messages SET status = 'failed', error = ? WHERE id = ?`).bind(String(err).slice(0, 500), row.id).run();
+    }
+  }
+}
 
 export { chats };

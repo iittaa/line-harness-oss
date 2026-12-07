@@ -203,6 +203,8 @@ export async function scheduled(
     () => processStepDeliveries(env.DB, defaultLineClient, env.WORKER_URL, env),
   ]));
   jobs.push(processReminderDeliveries(env.DB, defaultLineClient));
+  // 個別チャットの予約送信（独自改造）
+  jobs.push(import('./routes/chats.js').then((m) => m.processScheduledChatMessages(env)));
 
   // Mileage is an eventually-consistent projection. Reuse the existing
   // minute cron invocation, but drain only every five minutes and at most 100

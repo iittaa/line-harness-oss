@@ -13,6 +13,7 @@ const dbMocks = {
   updateBroadcastBatchProgress: vi.fn(),
   getFriendsByTag: vi.fn(),
   jstNow: vi.fn(() => '2026-08-21T12:00:00.000'),
+  toJstString: vi.fn((d: Date) => d.toISOString()),
   updateBroadcastLineRequestId: vi.fn(),
   createBroadcastInsight: vi.fn(),
   getLineAccountById: vi.fn(),

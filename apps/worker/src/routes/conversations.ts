@@ -31,7 +31,9 @@ conversations.get('/api/conversations', async (c) => {
         FROM chats
         GROUP BY friend_id
       )`;
-    const whereNotResolved = `AND COALESCE(lc.status, 'unread') != 'resolved'`;
+    // 最後の受信より後に予約した返事があれば、送る前でも対応済みとみなす（独自改造。unanswered-inbox と同じ条件）
+    const whereNotResolved = `AND COALESCE(lc.status, 'unread') != 'resolved'
+      AND NOT EXISTS (SELECT 1 FROM scheduled_chat_messages s WHERE s.friend_id = f.id AND s.status IN ('pending', 'sending') AND s.created_at >= li.at)`;
 
     const sql = `
       -- conversations queue (要対応の自発メッセージ) は postback (rich menu tap) を除外する。

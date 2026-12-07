@@ -115,6 +115,8 @@ const CANDIDATES_SQL = `
     AND agg.last_incoming IS NOT NULL
     AND (agg.last_manual IS NULL OR agg.last_manual < agg.last_incoming)
     AND COALESCE(lc.status, 'unread') != 'resolved'
+    -- 最後の受信より後に予約した返事があれば、送る前でも対応済みとみなす（独自改造）
+    AND NOT EXISTS (SELECT 1 FROM scheduled_chat_messages s WHERE s.friend_id = f.id AND s.status IN ('pending', 'sending') AND s.created_at >= agg.last_incoming)
   ORDER BY agg.last_incoming ASC
 `;
 
