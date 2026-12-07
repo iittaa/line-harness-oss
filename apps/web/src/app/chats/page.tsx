@@ -1252,6 +1252,7 @@ export default function ChatsPage() {
                         type="button"
                         className="underline"
                         onClick={async () => {
+                          if (!window.confirm('この予約を取り消しますか？\n取り消すと元に戻せません。')) return
                           try {
                             await api.chats.cancelScheduled(m.id)
                           } catch {
