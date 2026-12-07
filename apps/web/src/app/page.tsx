@@ -6,6 +6,7 @@ import { api } from '@/lib/api'
 import type { AccountDeliveryHealth } from '@/lib/api'
 import { getApiBase } from '@/lib/api-base'
 import CcPromptButton from '@/components/cc-prompt-button'
+import FriendsDailyChart from '@/components/friends-daily-chart'
 import { useAccount } from '@/contexts/account-context'
 import Header from '@/components/layout/header'
 import { formatCount, HarnessStatCard, HarnessStatCell } from '@/components/ui/harness-ui'
@@ -341,6 +342,8 @@ export default function DashboardPage() {
       {error && <Banner className="mb-6" variant="error" title="データを読み込めませんでした" description={error} />}
 
       <DeliveryHealthSection />
+
+      <FriendsDailyChart />
 
       <FriendAddLinkCard />
       <Link href="/plugins" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5 transition-colors hover:bg-emerald-100">

@@ -363,6 +363,31 @@ friends.get('/api/friends/count', async (c) => {
   }
 });
 
+// GET /api/friends/daily - 日ごとの友だち追加（初回）とブロック（最後の1回）の数。日付は日本時間
+friends.get('/api/friends/daily', async (c) => {
+  try {
+    const lineAccountId = c.req.query('lineAccountId');
+    const days = Math.min(Math.max(Number(c.req.query('days')) || 30, 1), 365);
+    const dates = Array.from({ length: days }, (_, i) =>
+      new Date(Date.now() + 9 * 3600_000 - (days - 1 - i) * 86400_000).toISOString().slice(0, 10));
+    const acc = lineAccountId ? 'AND line_account_id = ?' : '';
+    const { results } = await c.env.DB.prepare(
+      `SELECT d, SUM(a) AS added, SUM(b) AS blocked FROM (
+         SELECT substr(first_followed_at, 1, 10) AS d, 1 AS a, 0 AS b FROM friends WHERE first_followed_at >= ? ${acc}
+         UNION ALL
+         SELECT substr(last_unfollowed_at, 1, 10), 0, 1 FROM friends WHERE last_unfollowed_at >= ? ${acc}
+       ) GROUP BY d`,
+    ).bind(...(lineAccountId ? [dates[0], lineAccountId, dates[0], lineAccountId] : [dates[0], dates[0]]))
+      .all<{ d: string; added: number; blocked: number }>();
+    const byDate = new Map(results.map((r) => [r.d, r]));
+    const data = dates.map((date) => ({ date, added: byDate.get(date)?.added ?? 0, blocked: byDate.get(date)?.blocked ?? 0 }));
+    return c.json({ success: true, data });
+  } catch (err) {
+    console.error('GET /api/friends/daily error:', err);
+    return c.json({ success: false, error: 'Internal server error' }, 500);
+  }
+});
+
 // GET /api/friends/ref-stats - ref code attribution stats
 friends.get('/api/friends/ref-stats', async (c) => {
   try {

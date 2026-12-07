@@ -353,6 +353,10 @@ export const api = {
       const query = params?.accountId ? '?lineAccountId=' + params.accountId : ''
       return fetchApi<ApiResponse<{ count: number }>>('/api/friends/count' + query)
     },
+    daily: (params?: { accountId?: string; days?: number }) =>
+      fetchApi<ApiResponse<Array<{ date: string; added: number; blocked: number }>>>(
+        `/api/friends/daily?days=${params?.days ?? 30}` + (params?.accountId ? '&lineAccountId=' + params.accountId : ''),
+      ),
     addTag: (friendId: string, tagId: string) =>
       fetchApi<ApiResponse<null>>(`/api/friends/${friendId}/tags`, {
         method: 'POST',
