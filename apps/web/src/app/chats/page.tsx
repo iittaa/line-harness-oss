@@ -1232,6 +1232,40 @@ export default function ChatsPage() {
                     )
                   })
                 )}
+                {/* 予約中（まだ送っていない）の分。送る吹き出しと同じ形で薄く出す（独自改造） */}
+                {scheduled.map((m) => (
+                  <div key={m.id} className="flex flex-col items-end opacity-70">
+                    <div className="max-w-[75%] lg:max-w-[60%] px-3 py-2 text-sm break-words whitespace-pre-wrap rounded-tl-2xl rounded-tr-md rounded-bl-2xl rounded-br-2xl bg-kumo-brand text-kumo-inverse border border-dashed border-white">
+                      {m.messageType === 'image' ? (() => {
+                        try {
+                          const img = JSON.parse(m.content)
+                          return <img src={img.originalContentUrl || img.previewImageUrl} alt="" className="max-w-[200px] rounded" />
+                        } catch {
+                          return <span>[画像]</span>
+                        }
+                      })() : <span>{m.content}</span>}
+                    </div>
+                    <span className="text-xs text-white mt-0.5 px-1">
+                      {new Date(m.scheduledAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' })} に送信予定
+                      {' · '}
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={async () => {
+                          try {
+                            await api.chats.cancelScheduled(m.id)
+                          } catch {
+                            setError('予約の取り消しに失敗しました（もう送られた可能性があります）。')
+                          }
+                          if (selectedChatId) await loadScheduled(selectedChatId)
+                          window.dispatchEvent(new Event(UNANSWERED_REFRESH_EVENT))
+                        }}
+                      >
+                        取り消す
+                      </button>
+                    </span>
+                  </div>
+                ))}
               </div>
 
               {/* Notes — PC(xl+)は右サイドバーに常設。狭い画面のみトグル表示 */}
@@ -1295,31 +1329,6 @@ export default function ChatsPage() {
                       <Radio.Group legend="送信キー" value={sendMode} onValueChange={setSendMode} className="flex gap-3"><Radio.Item value="enter" label="Enter" /><Radio.Item value="shift-enter" label="Shift+Enter" /></Radio.Group>
                     </div>
                   </div>
-                )}
-                {scheduled.length > 0 && (
-                  <ul className="mb-2 space-y-1 text-xs text-gray-600">
-                    {scheduled.map((m) => (
-                      <li key={m.id} className="flex items-center gap-2">
-                        <span className="shrink-0 font-medium">
-                          {new Date(m.scheduledAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' })} に予約
-                        </span>
-                        <span className="truncate">{m.messageType === 'image' ? '[画像]' : m.content}</span>
-                        <Button type="button" size="xs" variant="ghost" className="ml-auto shrink-0"
-                          onClick={async () => {
-                            try {
-                              await api.chats.cancelScheduled(m.id)
-                            } catch {
-                              setError('予約の取り消しに失敗しました（もう送られた可能性があります）。')
-                            }
-                            if (selectedChatId) await loadScheduled(selectedChatId)
-                            window.dispatchEvent(new Event(UNANSWERED_REFRESH_EVENT))
-                          }}
-                        >
-                          取り消す
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
                 )}
                 {showSchedule && (
                   <div className="mb-2 flex items-center gap-2 text-xs text-gray-600">
