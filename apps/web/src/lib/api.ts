@@ -164,6 +164,19 @@ export class ApiError extends Error {
   }
 }
 
+export type ScheduledMessageRow = {
+  id: string
+  friendId: string
+  friendName: string | null
+  friendPictureUrl: string | null
+  accountName: string | null
+  messageType: string
+  content: string
+  scheduledAt: string
+  status: 'pending' | 'failed'
+  error: string | null
+}
+
 export async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
   const method = (options?.method ?? 'GET').toUpperCase()
   const csrfHeaders: Record<string, string> = {}
@@ -1030,6 +1043,9 @@ export const api = {
     // 予約送信（独自改造）
     scheduled: (id: string) =>
       fetchApi<ApiResponse<{ id: string; messageType: string; content: string; scheduledAt: string }[]>>(`/api/chats/${id}/scheduled`),
+    // 予約の全件（送れなかった分も含む）。accountId で垢を絞る
+    scheduledAll: (accountId?: string) =>
+      fetchApi<ApiResponse<ScheduledMessageRow[]>>('/api/scheduled-messages' + (accountId ? '?lineAccountId=' + accountId : '')),
     cancelScheduled: (sid: string) =>
       fetchApi<ApiResponse<null>>(`/api/chats/scheduled/${sid}`, { method: 'DELETE' }),
   },

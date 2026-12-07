@@ -9,10 +9,10 @@ import { useLatestRequest } from '@/lib/use-latest-request'
 import CcPromptButton from '@/components/cc-prompt-button'
 import FlexPreviewComponent from '@/components/flex-preview'
 import FriendInfoSidebar from '@/components/chats/friend-info-sidebar'
+import CancelScheduledDialog, { formatScheduledAt, type ScheduledMessage } from '@/components/chats/cancel-scheduled-dialog'
 import ImageUploader, { type ImageUploaderValue } from '@/components/shared/image-uploader'
 import { Button } from '@cloudflare/kumo/components/button'
 import { Checkbox } from '@cloudflare/kumo/components/checkbox'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
 import { Input } from '@cloudflare/kumo/components/input'
 import { Radio } from '@cloudflare/kumo/components/radio'
 import { Select } from '@cloudflare/kumo/components/select'
@@ -365,8 +365,8 @@ export default function ChatsPage() {
   // 予約送信（独自改造）。scheduleAt が入っていれば送信ボタンは予約になる
   const [scheduleAt, setScheduleAt] = useState('')
   const [showSchedule, setShowSchedule] = useState(false)
-  const [scheduled, setScheduled] = useState<{ id: string; messageType: string; content: string; scheduledAt: string }[]>([])
-  const [cancelTarget, setCancelTarget] = useState<(typeof scheduled)[number] | null>(null)
+  const [scheduled, setScheduled] = useState<ScheduledMessage[]>([])
+  const [cancelTarget, setCancelTarget] = useState<ScheduledMessage | null>(null)
   const [showMobileMemo, setShowMobileMemo] = useState(false)
   const composerSettingsRef = useRef<HTMLDivElement | null>(null)
   const composerSettingsButtonRef = useRef<HTMLButtonElement | null>(null)
@@ -1248,7 +1248,7 @@ export default function ChatsPage() {
                       })() : <span>{m.content}</span>}
                     </div>
                     <span className="text-xs text-white mt-0.5 px-1">
-                      {new Date(m.scheduledAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' })} に送信予定
+                      {formatScheduledAt(m.scheduledAt)} に送信予定
                       {' · '}
                       <button
                         type="button"
@@ -1263,46 +1263,21 @@ export default function ChatsPage() {
               </div>
 
               {cancelTarget && (
-                <Dialog.Root role="alertdialog" open onOpenChange={(open) => { if (!open) setCancelTarget(null) }}>
-                  <Dialog size="base" className="p-6">
-                    <Dialog.Title className="text-lg font-semibold text-kumo-strong">この予約を取り消しますか？</Dialog.Title>
-                    <Dialog.Description className="mt-1 text-sm text-kumo-subtle">取り消すと元に戻せません。送るときは、もう一度予約し直してください。</Dialog.Description>
-                    <dl className="my-4 space-y-2 text-sm">
-                      <div className="flex justify-between">
-                        <dt className="text-kumo-subtle">送信予定</dt>
-                        <dd className="font-medium text-kumo-strong">
-                          {new Date(cancelTarget.scheduledAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' })}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-kumo-subtle">本文</dt>
-                        <dd className="mt-1 line-clamp-3 whitespace-pre-wrap text-kumo-default">
-                          {cancelTarget.messageType === 'image' ? '[画像]' : cancelTarget.content}
-                        </dd>
-                      </div>
-                    </dl>
-                    <div className="flex justify-end gap-2">
-                      <Button type="button" variant="secondary" onClick={() => setCancelTarget(null)}>やめる</Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        onClick={async () => {
-                          const target = cancelTarget
-                          setCancelTarget(null)
-                          try {
-                            await api.chats.cancelScheduled(target.id)
-                          } catch {
-                            setError('予約の取り消しに失敗しました（もう送られた可能性があります）。')
-                          }
-                          if (selectedChatId) await loadScheduled(selectedChatId)
-                          window.dispatchEvent(new Event(UNANSWERED_REFRESH_EVENT))
-                        }}
-                      >
-                        取り消す
-                      </Button>
-                    </div>
-                  </Dialog>
-                </Dialog.Root>
+                <CancelScheduledDialog
+                  target={cancelTarget}
+                  onClose={() => setCancelTarget(null)}
+                  onConfirm={async () => {
+                    const target = cancelTarget
+                    setCancelTarget(null)
+                    try {
+                      await api.chats.cancelScheduled(target.id)
+                    } catch {
+                      setError('予約の取り消しに失敗しました（もう送られた可能性があります）。')
+                    }
+                    if (selectedChatId) await loadScheduled(selectedChatId)
+                    window.dispatchEvent(new Event(UNANSWERED_REFRESH_EVENT))
+                  }}
+                />
               )}
 
               {/* Notes — PC(xl+)は右サイドバーに常設。狭い画面のみトグル表示 */}
