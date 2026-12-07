@@ -8,6 +8,7 @@ import type { BadgeVariant } from '@cloudflare/kumo/components/badge'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
 import { Dialog } from '@cloudflare/kumo/components/dialog'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 import { Empty } from '@cloudflare/kumo/components/empty'
 import { Input, InputArea } from '@cloudflare/kumo/components/input'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
@@ -369,29 +370,18 @@ export default function AutomationsPage() {
         </Dialog>
       </Dialog.Root>
 
-      <Dialog.Root role="alertdialog" open={pendingAction !== null} onOpenChange={(open) => { if (!open && !confirming) setPendingAction(null) }}>
-        <Dialog size="base" className="p-6">
-          <Dialog.Title className="text-lg font-semibold text-kumo-strong">
-            {pendingAction?.kind === 'delete' ? 'オートメーションを削除しますか？' : '全アカウント共通ルールを変更しますか？'}
-          </Dialog.Title>
-          <Dialog.Description className="mt-2 text-sm leading-6 text-kumo-subtle">
-            {pendingAction?.kind === 'delete'
-              ? `「${pendingAction.automation.name}」を削除します。この操作は取り消せません。${pendingAction.automation.lineAccountId === null ? '全アカウントから消えます。' : ''}`
-              : `「${pendingAction?.automation.name ?? ''}」を${pendingAction?.automation.isActive ? '無効化' : '有効化'}すると、すべてのLINEアカウントに影響します。`}
-          </Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Dialog.Close render={(props) => <Button {...props} type="button" variant="secondary" disabled={confirming}>キャンセル</Button>} />
-            <Button
-              type="button"
-              variant={pendingAction?.kind === 'delete' ? 'destructive' : 'primary'}
-              loading={confirming}
-              onClick={() => void confirmPendingAction()}
-            >
-              {pendingAction?.kind === 'delete' ? '削除する' : '変更する'}
-            </Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={pendingAction !== null}
+        title={pendingAction?.kind === 'delete' ? 'オートメーションを削除しますか？' : '全アカウント共通ルールを変更しますか？'}
+        description={pendingAction?.kind === 'delete'
+          ? `「${pendingAction.automation.name}」を削除します。この操作は取り消せません。${pendingAction.automation.lineAccountId === null ? '全アカウントから消えます。' : ''}`
+          : `「${pendingAction?.automation.name ?? ''}」を${pendingAction?.automation.isActive ? '無効化' : '有効化'}すると、すべてのLINEアカウントに影響します。`}
+        confirmLabel={pendingAction?.kind === 'delete' ? '削除する' : '変更する'}
+        tone={pendingAction?.kind === 'delete' ? 'danger' : 'primary'}
+        loading={confirming}
+        onConfirm={() => void confirmPendingAction()}
+        onClose={() => setPendingAction(null)}
+      />
 
       <CcPromptButton prompts={ccPrompts} />
     </div>

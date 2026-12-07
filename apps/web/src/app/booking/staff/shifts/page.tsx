@@ -9,12 +9,12 @@ import { Badge } from '@cloudflare/kumo/components/badge'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
 import { Checkbox } from '@cloudflare/kumo/components/checkbox'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
 import { Empty } from '@cloudflare/kumo/components/empty'
 import { Input } from '@cloudflare/kumo/components/input'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Loader } from '@cloudflare/kumo/components/loader'
 import { Table } from '@cloudflare/kumo/components/table'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 
 type DayKey = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat'
 const DAYS: Array<{ key: DayKey; weekday: number; label: string; tone: string }> = [
@@ -284,16 +284,15 @@ export default function StaffShiftsPage() {
           </section>
         </div>
       )}
-      <Dialog.Root role="alertdialog" open={pendingAction !== null} onOpenChange={(open) => { if (!open) setPendingAction(null) }}>
-        <Dialog>
-          <Dialog.Title>{pendingAction === 'disconnect' ? 'Googleカレンダー連携を解除しますか？' : '応急枠を削除しますか？'}</Dialog.Title>
-          <Dialog.Description className="mt-2">{pendingAction === 'disconnect' ? '予定との重複防止と予約登録が停止します。' : 'この日付だけに設定された予約枠を削除します。'}</Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setPendingAction(null)}>キャンセル</Button>
-            <Button type="button" variant="destructive" onClick={() => pendingAction === 'disconnect' ? void disconnectCalendar() : pendingAction ? void deleteShift(pendingAction) : undefined}>実行する</Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={pendingAction !== null}
+        title={pendingAction === 'disconnect' ? 'Googleカレンダー連携を解除しますか？' : '応急枠を削除しますか？'}
+        description={pendingAction === 'disconnect' ? '予定との重複防止と予約登録が停止します。' : 'この日付だけに設定された予約枠を削除します。'}
+        confirmLabel="実行する"
+        tone="danger"
+        onConfirm={() => pendingAction === 'disconnect' ? void disconnectCalendar() : pendingAction ? void deleteShift(pendingAction) : undefined}
+        onClose={() => setPendingAction(null)}
+      />
     </div>
   )
 }

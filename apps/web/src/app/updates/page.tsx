@@ -11,6 +11,7 @@ import { Empty } from '@cloudflare/kumo/components/empty'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Loader } from '@cloudflare/kumo/components/loader'
 import { Table } from '@cloudflare/kumo/components/table'
+import { useDialogs } from '@/components/ui/dialog-provider'
 
 // 呼び出し時 (call time) に解決する — モジュールスコープの定数にすると、静的
 // 書き出し（window 未定義）の時点で値が確定してしまい、共有ビルドではプレース
@@ -52,6 +53,7 @@ async function fetchHistory(adminKey: string): Promise<Row[]> {
 
 export default function UpdatesPage() {
   const [state, setState] = useState<LoadState>({ kind: 'loading' })
+  const dialogs = useDialogs()
 
   useEffect(() => {
     if (!ADMIN_KEY) {
@@ -135,7 +137,7 @@ export default function UpdatesPage() {
                         size="xs"
                         variant="ghost"
                         onClick={() =>
-                          alert('rollback not implemented in MVP — use CLI')
+                          void dialogs.alert('rollback not implemented in MVP — use CLI')
                         }
                       >
                         Rollback

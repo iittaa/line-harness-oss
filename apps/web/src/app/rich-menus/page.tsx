@@ -6,10 +6,11 @@ import Header from '@/components/layout/header'
 import { useAccount } from '@/contexts/account-context'
 import { api } from '@/lib/api'
 import { ApplyToTagModal } from '@/components/rich-menus/apply-to-tag-modal'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
+import { useDialogs } from '@/components/ui/dialog-provider'
 import { Badge } from '@cloudflare/kumo/components/badge'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
 import { Table } from '@cloudflare/kumo/components/table'
 
 type RichMenuGroupListItem = {
@@ -47,6 +48,7 @@ type LineMenu = {
 
 export default function RichMenusListPage() {
   const { selectedAccount } = useAccount()
+  const dialogs = useDialogs()
   const [groups, setGroups] = useState<RichMenuGroupListItem[]>([])
   const [external, setExternal] = useState<{
     currentDefault: string | null
@@ -104,7 +106,7 @@ export default function RichMenusListPage() {
 
   async function handleDelete(group: RichMenuGroupListItem, confirmed = false) {
     if (group.status === 'published') {
-      alert(
+      await dialogs.alert(
         `「${group.name}」は LINE に登録されています。\n\n` +
           '編集画面の「危険な操作」から「LINE から取り下げ」を実行してから、改めて削除してください。',
       )
@@ -117,7 +119,7 @@ export default function RichMenusListPage() {
       if (!res.success) throw new Error(res.error ?? '削除失敗')
       await reload()
     } catch (e) {
-      alert(e instanceof Error ? e.message : String(e))
+      await dialogs.alert(e instanceof Error ? e.message : String(e), { tone: 'error' })
     }
   }
 
@@ -130,7 +132,7 @@ export default function RichMenusListPage() {
       if (!res.success) throw new Error(res.error ?? '削除失敗')
       await reload()
     } catch (e) {
-      alert(e instanceof Error ? e.message : String(e))
+      await dialogs.alert(e instanceof Error ? e.message : String(e), { tone: 'error' })
     }
   }
 
@@ -141,10 +143,10 @@ export default function RichMenusListPage() {
     try {
       const res = await api.richMenuGroups.importFromLine(menu.richMenuId, selectedAccount.id)
       if (!res.success) throw new Error(res.error ?? '取り込み失敗')
-      alert(`取り込みました: ${res.data?.name ?? menu.name}`)
+      await dialogs.alert(`取り込みました: ${res.data?.name ?? menu.name}`)
       await reload()
     } catch (e) {
-      alert(e instanceof Error ? e.message : String(e))
+      await dialogs.alert(e instanceof Error ? e.message : String(e), { tone: 'error' })
     }
   }
 
@@ -294,9 +296,7 @@ export default function RichMenusListPage() {
           onClose={() => setApplyTo(null)}
         />
       )}
-      <Dialog.Root role="alertdialog" open={pendingAction !== null} onOpenChange={(open) => { if (!open) setPendingAction(null) }}>
-        <Dialog><Dialog.Title>{pendingAction?.kind === 'import' ? '管理画面に取り込みますか？' : 'リッチメニューを削除しますか？'}</Dialog.Title><Dialog.Description className="mt-2">{pendingAction?.kind === 'import' ? '取り込み後は管理画面から編集と再適用ができます。' : 'この操作は元に戻せません。'}</Dialog.Description><div className="mt-6 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setPendingAction(null)}>キャンセル</Button><Button type="button" variant={pendingAction?.kind === 'import' ? 'primary' : 'destructive'} onClick={() => { if (pendingAction?.kind === 'delete-group') void handleDelete(pendingAction.group, true); else if (pendingAction?.kind === 'delete-external') void handleDeleteExternal(pendingAction.menu, true); else if (pendingAction?.kind === 'import') void handleImport(pendingAction.menu, true) }}>実行する</Button></div></Dialog>
-      </Dialog.Root>
+      <ConfirmDialog open={pendingAction !== null} title={pendingAction?.kind === 'import' ? '管理画面に取り込みますか？' : 'リッチメニューを削除しますか？'} description={pendingAction?.kind === 'import' ? '取り込み後は管理画面から編集と再適用ができます。' : 'この操作は元に戻せません。'} confirmLabel="実行する" tone={pendingAction?.kind === 'import' ? 'primary' : 'danger'} onClose={() => setPendingAction(null)} onConfirm={() => { if (pendingAction?.kind === 'delete-group') void handleDelete(pendingAction.group, true); else if (pendingAction?.kind === 'delete-external') void handleDeleteExternal(pendingAction.menu, true); else if (pendingAction?.kind === 'import') void handleImport(pendingAction.menu, true) }} />
     </main>
   )
 }

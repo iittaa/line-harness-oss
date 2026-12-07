@@ -7,7 +7,7 @@ import Header from '@/components/layout/header'
 import CcPromptButton from '@/components/cc-prompt-button'
 import { Badge } from '@cloudflare/kumo/components/badge'
 import { Button } from '@cloudflare/kumo/components/button'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 import { Empty } from '@cloudflare/kumo/components/empty'
 import { Input } from '@cloudflare/kumo/components/input'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
@@ -218,16 +218,15 @@ export default function ConversionsPage() {
           </Table>
         </LayerCard>
       )}
-      <Dialog.Root role="alertdialog" open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
-        <Dialog>
-          <Dialog.Title>CVポイントを削除しますか？</Dialog.Title>
-          <Dialog.Description className="mt-2">「{deleteTarget?.name}」を削除します。この操作は取り消せません。</Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setDeleteTarget(null)}>キャンセル</Button>
-            <Button type="button" variant="destructive" onClick={handleDelete}>削除</Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="CVポイントを削除しますか？"
+        description={<>「{deleteTarget?.name}」を削除します。この操作は取り消せません。</>}
+        confirmLabel="削除"
+        tone="danger"
+        onConfirm={handleDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
       <CcPromptButton prompts={ccPrompts} />
     </div>
   )

@@ -10,8 +10,9 @@ import { AreaProperties } from '@/components/rich-menus/area-properties'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
 import { Checkbox } from '@cloudflare/kumo/components/checkbox'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
 import { Input } from '@cloudflare/kumo/components/input'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
+import { useDialogs } from '@/components/ui/dialog-provider'
 
 type Page = {
   id: string
@@ -103,6 +104,7 @@ function Editor({
   const [unpublishing, setUnpublishing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [imageVersion, setImageVersion] = useState(0)
+  const dialogs = useDialogs()
   const [pendingConfirm, setPendingConfirm] = useState<{ kind: 'remove-page'; pageId: string } | { kind: 'publish' } | { kind: 'unpublish' } | null>(null)
 
   const fileInput = useRef<HTMLInputElement>(null)
@@ -191,7 +193,7 @@ function Editor({
 
   function removePage(pageId: string, confirmed = false) {
     if (pages.length <= 1) {
-      alert('最低 1 ページは必要です。')
+      void dialogs.alert('最低 1 ページは必要です。')
       return
     }
     // 削除しようとしているページが他 page の richmenuswitch から参照されてないか確認。
@@ -206,7 +208,7 @@ function Editor({
         ),
       )
     if (referrers.length > 0) {
-      alert(
+      void dialogs.alert(
         `このページは ${referrers.map((p) => `「${p.name}」`).join(', ')} のタブ切替アクションから参照されています。先に各 area の遷移先を変更してから削除してください。`,
       )
       return
@@ -275,7 +277,7 @@ function Editor({
       await persistDraft()
       const res = await api.richMenuGroups.publish(groupId)
       if (!res.success) throw new Error(res.error ?? 'LINE 登録失敗')
-      alert('LINE への登録が完了しました。\n\n友だちに表示するには、一覧画面の「友だちに表示」を実行してください。')
+      await dialogs.alert('LINE への登録が完了しました。\n\n友だちに表示するには、一覧画面の「友だちに表示」を実行してください。')
       await reload()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -297,9 +299,9 @@ function Editor({
       if (!res.success) throw new Error(res.error ?? '取り下げ失敗')
       const warnings = res.data?.warnings ?? []
       if (warnings.length > 0) {
-        alert(`取り下げ完了 (一部 warnings あり):\n\n${warnings.join('\n')}`)
+        await dialogs.alert(`取り下げ完了 (一部 warnings あり):\n\n${warnings.join('\n')}`)
       } else {
-        alert('LINE 上のメニュー登録を取り下げました。')
+        await dialogs.alert('LINE 上のメニュー登録を取り下げました。')
       }
       await reload()
     } catch (e) {
@@ -312,19 +314,20 @@ function Editor({
   async function handleDelete() {
     if (!group) return
     if (group.status === 'published') {
-      alert(
+      await dialogs.alert(
         'このリッチメニューは LINE に登録中です。\n\n' +
           '先に「LINE から取り下げ」を実行してから削除してください。',
       )
       return
     }
     // 二重確認: メニュー名を入力してもらう
-    const typed = prompt(
-      `この操作は元に戻せません。\n\n削除を確定するには、リッチメニュー名「${group.name}」を入力してください。`,
-    )
+    const typed = await dialogs.prompt({
+      title: 'この操作は元に戻せません。',
+      description: `削除を確定するには、リッチメニュー名「${group.name}」を入力してください。`,
+    })
     if (typed === null) return
     if (typed !== group.name) {
-      alert('入力が一致しませんでした。削除をキャンセルしました。')
+      await dialogs.alert('入力が一致しませんでした。削除をキャンセルしました。', { tone: 'error' })
       return
     }
     try {
@@ -332,13 +335,13 @@ function Editor({
       if (!res.success) throw new Error(res.error ?? '削除失敗')
       router.push('/rich-menus')
     } catch (e) {
-      alert(e instanceof Error ? e.message : String(e))
+      await dialogs.alert(e instanceof Error ? e.message : String(e), { tone: 'error' })
     }
   }
 
   async function handleImageUpload(pageId: string, file: File) {
     if (pageId.startsWith('tmp-')) {
-      alert('まず Save Draft でページを保存してから画像を upload してください。')
+      await dialogs.alert('まず Save Draft でページを保存してから画像を upload してください。')
       return
     }
     setBusy(true)
@@ -351,7 +354,7 @@ function Editor({
       })
       setImageVersion((v) => v + 1)
     } catch (e) {
-      alert(e instanceof Error ? e.message : String(e))
+      await dialogs.alert(e instanceof Error ? e.message : String(e), { tone: 'error' })
     } finally {
       setBusy(false)
     }
@@ -481,7 +484,7 @@ function Editor({
                     setSelectedAreaId(null)
                   }
                 } else {
-                  alert(`action: ${area.actionType}\n${JSON.stringify(area.actionData)}`)
+                  void dialogs.alert(`action: ${area.actionType}\n${JSON.stringify(area.actionData)}`)
                 }
               }}
             />
@@ -659,13 +662,15 @@ function Editor({
           </div>
         </div>
       </section>
-      <Dialog.Root role="alertdialog" open={pendingConfirm !== null} onOpenChange={(open) => { if (!open) setPendingConfirm(null) }}>
-        <Dialog>
-          <Dialog.Title>{pendingConfirm?.kind === 'publish' ? 'LINEに登録しますか？' : pendingConfirm?.kind === 'unpublish' ? 'LINEから取り下げますか？' : 'このページを削除しますか？'}</Dialog.Title>
-          <Dialog.Description className="mt-2">{pendingConfirm?.kind === 'publish' ? '登録後、友だちに見せるには一覧画面の「友だちに表示」を実行します。' : pendingConfirm?.kind === 'unpublish' ? '現在表示中の友だちのトーク画面からもメニューが消えます。' : 'ページと設定したタップ領域を削除します。'}</Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setPendingConfirm(null)}>キャンセル</Button><Button type="button" variant={pendingConfirm?.kind === 'publish' ? 'primary' : 'destructive'} onClick={() => { if (pendingConfirm?.kind === 'publish') void handlePublish(true); else if (pendingConfirm?.kind === 'unpublish') void handleUnpublish(true); else if (pendingConfirm?.kind === 'remove-page') removePage(pendingConfirm.pageId, true) }}>実行する</Button></div>
-        </Dialog>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        title={pendingConfirm?.kind === 'publish' ? 'LINEに登録しますか？' : pendingConfirm?.kind === 'unpublish' ? 'LINEから取り下げますか？' : 'このページを削除しますか？'}
+        description={pendingConfirm?.kind === 'publish' ? '登録後、友だちに見せるには一覧画面の「友だちに表示」を実行します。' : pendingConfirm?.kind === 'unpublish' ? '現在表示中の友だちのトーク画面からもメニューが消えます。' : 'ページと設定したタップ領域を削除します。'}
+        confirmLabel="実行する"
+        tone={pendingConfirm?.kind === 'publish' ? 'primary' : 'danger'}
+        onClose={() => setPendingConfirm(null)}
+        onConfirm={() => { if (pendingConfirm?.kind === 'publish') void handlePublish(true); else if (pendingConfirm?.kind === 'unpublish') void handleUnpublish(true); else if (pendingConfirm?.kind === 'remove-page') removePage(pendingConfirm.pageId, true) }}
+      />
     </main>
   )
 }

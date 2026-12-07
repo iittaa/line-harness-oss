@@ -8,6 +8,7 @@ import { Dialog } from '@cloudflare/kumo/components/dialog'
 import { Loader } from '@cloudflare/kumo/components/loader'
 import { Radio } from '@cloudflare/kumo/components/radio'
 import { Select } from '@cloudflare/kumo/components/select'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 
 type Tag = { id: string; name: string; color: string }
 
@@ -154,7 +155,7 @@ export function ApplyToTagModal({ groupId, groupName, onClose }: Props) {
               </div>
             </>
           )}
-        <Dialog.Root role="alertdialog" open={confirmDefault} onOpenChange={setConfirmDefault}><Dialog><Dialog.Title>全員のデフォルトに設定しますか？</Dialog.Title><Dialog.Description className="mt-2">新規友だちを含む全員に表示され、同じアカウントの他メニューのデフォルト設定は解除されます。</Dialog.Description><div className="mt-6 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setConfirmDefault(false)}>キャンセル</Button><Button type="button" variant="primary" onClick={() => void apply(true)}>設定する</Button></div></Dialog></Dialog.Root>
+        <ConfirmDialog open={confirmDefault} title="全員のデフォルトに設定しますか？" description="新規友だちを含む全員に表示され、同じアカウントの他メニューのデフォルト設定は解除されます。" confirmLabel="設定する" tone="primary" onClose={() => setConfirmDefault(false)} onConfirm={() => void apply(true)} />
       </Dialog>
     </Dialog.Root>
   )

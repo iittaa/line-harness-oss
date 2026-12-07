@@ -6,11 +6,11 @@ import { LightningIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/reac
 import { Badge } from '@cloudflare/kumo/components/badge'
 import type { BadgeVariant } from '@cloudflare/kumo/components/badge'
 import { Button, LinkButton } from '@cloudflare/kumo/components/button'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
 import { Empty } from '@cloudflare/kumo/components/empty'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Switch } from '@cloudflare/kumo/components/switch'
 import type { Scenario, DeliveryMode } from '@line-crm/shared'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 
 type ScenarioWithCount = Scenario & { stepCount?: number }
 type PendingAction = { kind: 'toggle' | 'delete'; scenario: ScenarioWithCount }
@@ -97,30 +97,28 @@ export default function ScenarioList({ scenarios, onToggleActive, onDelete, load
         })}
       </div>
 
-      <Dialog.Root role="alertdialog" open={pendingAction !== null} onOpenChange={(open) => { if (!open && !confirming) setPendingAction(null) }}>
-        <Dialog size="base" className="p-6">
-          <Dialog.Title className="text-lg font-semibold text-kumo-strong">
-            {pendingAction?.kind === 'delete'
-              ? 'シナリオを削除しますか？'
-              : pendingAction?.scenario.lineAccountId === null
-                ? '全アカウント共通シナリオを変更しますか？'
-                : `シナリオを${pendingAction?.scenario.isActive ? '無効化' : '有効化'}しますか？`}
-          </Dialog.Title>
-          <Dialog.Description className="mt-2 text-sm leading-6 text-kumo-subtle">
-            {pendingAction?.kind === 'delete'
-              ? `「${pendingAction.scenario.name}」を削除します。${pendingAction.scenario.lineAccountId === null ? '全アカウントから消えます。' : ''}この操作は取り消せません。`
-              : pendingAction?.scenario.lineAccountId === null
-                ? `「${pendingAction?.scenario.name ?? ''}」を${pendingAction?.scenario.isActive ? '無効化' : '有効化'}すると、すべてのLINEアカウントに影響します。`
-                : `「${pendingAction?.scenario.name ?? ''}」を${pendingAction?.scenario.isActive ? '無効化' : '有効化'}します。`}
-          </Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Dialog.Close render={(props) => <Button {...props} type="button" variant="secondary" disabled={confirming}>キャンセル</Button>} />
-            <Button type="button" variant={pendingAction?.kind === 'delete' ? 'destructive' : 'primary'} loading={confirming} onClick={() => void confirmAction()}>
-              {pendingAction?.kind === 'delete' ? '削除する' : '変更する'}
-            </Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={pendingAction !== null}
+        title={
+          pendingAction?.kind === 'delete'
+            ? 'シナリオを削除しますか？'
+            : pendingAction?.scenario.lineAccountId === null
+              ? '全アカウント共通シナリオを変更しますか？'
+              : `シナリオを${pendingAction?.scenario.isActive ? '無効化' : '有効化'}しますか？`
+        }
+        description={
+          pendingAction?.kind === 'delete'
+            ? `「${pendingAction.scenario.name}」を削除します。${pendingAction.scenario.lineAccountId === null ? '全アカウントから消えます。' : ''}この操作は取り消せません。`
+            : pendingAction?.scenario.lineAccountId === null
+              ? `「${pendingAction?.scenario.name ?? ''}」を${pendingAction?.scenario.isActive ? '無効化' : '有効化'}すると、すべてのLINEアカウントに影響します。`
+              : `「${pendingAction?.scenario.name ?? ''}」を${pendingAction?.scenario.isActive ? '無効化' : '有効化'}します。`
+        }
+        confirmLabel={pendingAction?.kind === 'delete' ? '削除する' : '変更する'}
+        tone={pendingAction?.kind === 'delete' ? 'danger' : 'primary'}
+        loading={confirming}
+        onConfirm={() => void confirmAction()}
+        onClose={() => setPendingAction(null)}
+      />
     </>
   )
 }

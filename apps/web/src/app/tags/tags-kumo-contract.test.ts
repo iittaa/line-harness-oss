@@ -6,9 +6,11 @@ const SOURCE = readFileSync(fileURLToPath(new URL('./page.tsx', import.meta.url)
 
 describe('タグ管理のKumo移行契約', () => {
   it('汎用UIをKumoのコンポーネントから構成する', () => {
-    for (const component of ['banner', 'button', 'dialog', 'empty', 'input', 'layer-card', 'loader', 'table']) {
+    for (const component of ['banner', 'button', 'empty', 'input', 'layer-card', 'loader', 'table']) {
       expect(SOURCE).toContain(`@cloudflare/kumo/components/${component}`)
     }
+    // 独自改造: 確認の窓は共有の ConfirmDialog（中身は Kumo Dialog）
+    expect(SOURCE).toContain('@/components/ui/confirm-dialog')
   })
 
   it('独自のbutton・input・table・confirmへ戻さない', () => {

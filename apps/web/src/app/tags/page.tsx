@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { PlusIcon, TagIcon, TrashIcon } from '@phosphor-icons/react'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 import { Empty } from '@cloudflare/kumo/components/empty'
 import { Input } from '@cloudflare/kumo/components/input'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
@@ -435,32 +435,16 @@ export default function TagsPage() {
         </div>
       </LayerCard>
 
-      <Dialog.Root
-        role="alertdialog"
+      <ConfirmDialog
         open={deleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open && !deleting) setDeleteTarget(null)
-        }}
-      >
-        <Dialog size="base" className="p-6">
-          <Dialog.Title className="text-lg font-semibold text-kumo-strong">タグを削除しますか？</Dialog.Title>
-          <Dialog.Description className="mt-2 text-sm leading-6 text-kumo-subtle">
-            {deleteDescription}
-          </Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Dialog.Close
-              render={(props) => (
-                <Button {...props} type="button" variant="secondary" disabled={deleting}>
-                  キャンセル
-                </Button>
-              )}
-            />
-            <Button type="button" variant="destructive" loading={deleting} onClick={handleDelete}>
-              削除する
-            </Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+        title="タグを削除しますか？"
+        description={deleteDescription}
+        confirmLabel="削除する"
+        tone="danger"
+        loading={deleting}
+        onConfirm={handleDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }

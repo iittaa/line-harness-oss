@@ -8,7 +8,7 @@ import Header from '@/components/layout/header'
 import CcPromptButton from '@/components/cc-prompt-button'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 import { Input, InputArea } from '@cloudflare/kumo/components/input'
 import { Select } from '@cloudflare/kumo/components/select'
 
@@ -531,16 +531,15 @@ export default function RemindersPage() {
           })}
         </div>
       )}
-      <Dialog.Root role="alertdialog" open={pendingDelete !== null} onOpenChange={(open) => { if (!open) setPendingDelete(null) }}>
-        <Dialog>
-          <Dialog.Title>{pendingDelete?.kind === 'step' ? 'このステップを削除しますか？' : 'このリマインダーを削除しますか？'}</Dialog.Title>
-          <Dialog.Description className="mt-2">削除した内容は元に戻せません。</Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setPendingDelete(null)}>キャンセル</Button>
-            <Button type="button" variant="destructive" onClick={() => { if (!pendingDelete) return; const target = pendingDelete; setPendingDelete(null); if (target.kind === 'step') void handleDeleteStep(target.id); else void handleDelete(target.id) }}>削除</Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={pendingDelete?.kind === 'step' ? 'このステップを削除しますか？' : 'このリマインダーを削除しますか？'}
+        description="削除した内容は元に戻せません。"
+        confirmLabel="削除"
+        tone="danger"
+        onConfirm={() => { if (!pendingDelete) return; const target = pendingDelete; setPendingDelete(null); if (target.kind === 'step') void handleDeleteStep(target.id); else void handleDelete(target.id) }}
+        onClose={() => setPendingDelete(null)}
+      />
       <CcPromptButton prompts={ccPrompts} />
     </div>
   )

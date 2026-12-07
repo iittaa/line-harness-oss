@@ -10,10 +10,11 @@ import { Badge } from '@cloudflare/kumo/components/badge'
 import type { BadgeVariant } from '@cloudflare/kumo/components/badge'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
 import { Empty } from '@cloudflare/kumo/components/empty'
 import { Loader } from '@cloudflare/kumo/components/loader'
 import { Table } from '@cloudflare/kumo/components/table'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
+import { useDialogs } from '@/components/ui/dialog-provider'
 
 const STATUS_TABS: Array<{ key: string; label: string }> = [
   { key: 'requested', label: '承認待ち' },
@@ -50,6 +51,7 @@ function BookingsInner() {
   const params = useSearchParams()
   const eventId = params.get('id')
   const { selectedAccountId, accounts } = useAccount()
+  const dialogs = useDialogs()
   const [event, setEvent] = useState<EventDetail | null>(null)
   const [items, setItems] = useState<EventBookingItem[]>([])
   const [tab, setTab] = useState<string>('requested')
@@ -90,7 +92,7 @@ function BookingsInner() {
     if (!selectedAccountId || !eventId) return
     let reason: string | undefined
     if (action === 'reject') {
-      const r = window.prompt('拒否理由（任意・admin内部メモ。友だちには固定文面）')
+      const r = await dialogs.prompt({ title: '拒否理由（任意）', description: 'admin内部メモ。友だちには固定文面' })
       if (r === null) return
       reason = r || undefined
     }
@@ -239,7 +241,17 @@ function BookingsInner() {
             </div>
           )}
         </div>
-        <Dialog.Root role="alertdialog" open={cancelTarget !== null} onOpenChange={(open) => { if (!open && !busy) setCancelTarget(null) }}><Dialog><Dialog.Title>運営側でキャンセルしますか？</Dialog.Title><Dialog.Description className="mt-2">予約をキャンセルし、友だちへLINE通知を送ります。</Dialog.Description><div className="mt-6 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setCancelTarget(null)}>戻る</Button><Button type="button" variant="destructive" loading={busy} onClick={() => { if (cancelTarget) void adminCancel(cancelTarget) }}>キャンセルする</Button></div></Dialog></Dialog.Root>
+        <ConfirmDialog
+          open={cancelTarget !== null}
+          title="運営側でキャンセルしますか？"
+          description="予約をキャンセルし、友だちへLINE通知を送ります。"
+          confirmLabel="キャンセルする"
+          cancelLabel="戻る"
+          tone="danger"
+          loading={busy}
+          onConfirm={() => { if (cancelTarget) void adminCancel(cancelTarget) }}
+          onClose={() => setCancelTarget(null)}
+        />
       </div>
     </>
   )

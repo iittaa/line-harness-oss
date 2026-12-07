@@ -17,6 +17,8 @@ import { Empty } from '@cloudflare/kumo/components/empty'
 import { Input, InputArea } from '@cloudflare/kumo/components/input'
 import { Select } from '@cloudflare/kumo/components/select'
 import { Table } from '@cloudflare/kumo/components/table'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
+import { useDialogs } from '@/components/ui/dialog-provider'
 
 type Tab = 'overview' | 'slots' | 'publish'
 
@@ -67,6 +69,7 @@ function formatJpDateTime(iso: string): string {
 export default function EventForm({ accountId, eventId }: EventFormProps) {
   const router = useRouter()
   const { selectedAccount, accounts } = useAccount()
+  const dialogs = useDialogs()
   const [tab, setTab] = useState<Tab>('overview')
   const [draft, setDraft] = useState<EventDetail>(DEFAULT_DRAFT)
   const [slots, setSlots] = useState<EventSlot[]>([])
@@ -83,7 +86,7 @@ export default function EventForm({ accountId, eventId }: EventFormProps) {
       setCopiedValue(v)
       setTimeout(() => setCopiedValue(null), 2000)
     } catch {
-      window.prompt('コピーしてください:', v)
+      await dialogs.copy({ value: v })
     }
   }
 
@@ -206,7 +209,7 @@ export default function EventForm({ accountId, eventId }: EventFormProps) {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      window.prompt('コピーしてください:', liffUrl)
+      await dialogs.copy({ value: liffUrl })
     }
   }
 
@@ -775,16 +778,16 @@ function SlotsTab({
           }}
         />
       )}
-      <Dialog.Root open={slotToDelete !== null} onOpenChange={(open) => { if (!open) setSlotToDelete(null) }} role="alertdialog">
-        <Dialog size="base" className="p-6">
-          <Dialog.Title className="text-lg font-semibold text-kumo-strong">予約枠を削除しますか？</Dialog.Title>
-          <Dialog.Description className="mt-2 text-sm text-kumo-subtle">この操作は取り消せません。既存予約がある枠は削除できません。</Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Dialog.Close render={(props) => <Button {...props} variant="secondary" disabled={busy}>キャンセル</Button>} />
-            <Button variant="destructive" loading={busy} disabled={busy} onClick={() => slotToDelete && void deleteSlot(slotToDelete.id)}>削除</Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={slotToDelete !== null}
+        title="予約枠を削除しますか？"
+        description="この操作は取り消せません。既存予約がある枠は削除できません。"
+        confirmLabel="削除"
+        tone="danger"
+        loading={busy}
+        onConfirm={() => slotToDelete && void deleteSlot(slotToDelete.id)}
+        onClose={() => setSlotToDelete(null)}
+      />
     </div>
   )
 }

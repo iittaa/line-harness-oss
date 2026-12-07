@@ -19,10 +19,11 @@ import { Badge } from '@cloudflare/kumo/components/badge'
 import type { BadgeVariant } from '@cloudflare/kumo/components/badge'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
 import { Input } from '@cloudflare/kumo/components/input'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Select } from '@cloudflare/kumo/components/select'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
+import { useDialogs } from '@/components/ui/dialog-provider'
 
 const STATUS_FILTERS: Array<{ key: string; label: string }> = [
   { key: 'all', label: 'すべて' },
@@ -96,6 +97,7 @@ const receivedFormatter = new Intl.DateTimeFormat('ja-JP', {
 
 export default function BookingsPage() {
   const { selectedAccountId, selectedAccount } = useAccount()
+  const dialogs = useDialogs()
   const [statusFilter, setStatusFilter] = useState('all')
   const [timeFilter, setTimeFilter] = useState<BookingTimeFilter>('upcoming')
   const [sort, setSort] = useState<BookingSort>('schedule')
@@ -122,7 +124,7 @@ export default function BookingsPage() {
         setCopiedUrl((current) => (current === url ? null : current))
       }, 2000)
     } catch {
-      window.prompt('コピーしてください:', url)
+      await dialogs.copy({ value: url })
     }
   }
 
@@ -165,7 +167,7 @@ export default function BookingsPage() {
       setPendingAction(null)
       await load()
     } catch (e) {
-      alert(`操作に失敗しました: ${e instanceof Error ? e.message : String(e)}`)
+      await dialogs.alert(`操作に失敗しました: ${e instanceof Error ? e.message : String(e)}`, { tone: 'error' })
     } finally {
       setDeciding(false)
     }
@@ -396,9 +398,16 @@ export default function BookingsPage() {
           )}
         </div>
       )}
-      <Dialog.Root role="alertdialog" open={pendingAction !== null} onOpenChange={(open) => { if (!open && !deciding) setPendingAction(null) }}>
-        <Dialog><Dialog.Title>予約を「{pendingAction ? actionLabel[pendingAction.action] : ''}」しますか？</Dialog.Title><Dialog.Description className="mt-2">予約の状態を変更します。内容を確認して実行してください。</Dialog.Description><div className="mt-6 flex justify-end gap-2"><Button type="button" variant="secondary" disabled={deciding} onClick={() => setPendingAction(null)}>キャンセル</Button><Button type="button" variant={pendingAction?.action === 'approve' || pendingAction?.action === 'complete' ? 'primary' : 'destructive'} loading={deciding} onClick={confirmDecision}>実行する</Button></div></Dialog>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={pendingAction !== null}
+        title={<>予約を「{pendingAction ? actionLabel[pendingAction.action] : ''}」しますか？</>}
+        description="予約の状態を変更します。内容を確認して実行してください。"
+        confirmLabel="実行する"
+        tone={pendingAction?.action === 'approve' || pendingAction?.action === 'complete' ? 'primary' : 'danger'}
+        loading={deciding}
+        onConfirm={confirmDecision}
+        onClose={() => setPendingAction(null)}
+      />
     </div>
   )
 }

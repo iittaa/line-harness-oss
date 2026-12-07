@@ -6,7 +6,7 @@ import { Badge } from '@cloudflare/kumo/components/badge'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
 import { ClipboardText } from '@cloudflare/kumo/components/clipboard-text'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 import { Empty } from '@cloudflare/kumo/components/empty'
 import { Input } from '@cloudflare/kumo/components/input'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
@@ -291,35 +291,17 @@ export default function StaffPage() {
         </div>
       </LayerCard>
 
-      <Dialog.Root
-        role="alertdialog"
+      <ConfirmDialog
         open={pendingAction !== null}
-        onOpenChange={(open) => { if (!open && !confirming) setPendingAction(null) }}
-      >
-        <Dialog size="base" className="p-6">
-          <Dialog.Title className="text-lg font-semibold text-kumo-strong">
-            {pendingAction?.kind === 'delete' ? 'スタッフを削除しますか？' : 'APIキーを再生成しますか？'}
-          </Dialog.Title>
-          <Dialog.Description className="mt-2 text-sm leading-6 text-kumo-subtle">
-            {pendingAction?.kind === 'delete'
-              ? `${pendingAction.member.name} を削除します。この操作は取り消せません。`
-              : `${pendingAction?.member.name ?? ''} の現在のAPIキーは無効になります。`}
-          </Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Dialog.Close
-              render={(props) => <Button {...props} type="button" variant="secondary" disabled={confirming}>キャンセル</Button>}
-            />
-            <Button
-              type="button"
-              variant={pendingAction?.kind === 'delete' ? 'destructive' : 'primary'}
-              loading={confirming}
-              onClick={handleConfirmedAction}
-            >
-              {pendingAction?.kind === 'delete' ? '削除する' : '再生成する'}
-            </Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+        title={pendingAction?.kind === 'delete' ? 'スタッフを削除しますか？' : 'APIキーを再生成しますか？'}
+        description={pendingAction?.kind === 'delete'
+          ? `${pendingAction.member.name} を削除します。この操作は取り消せません。`
+          : `${pendingAction?.member.name ?? ''} の現在のAPIキーは無効になります。`}
+        confirmLabel={pendingAction?.kind === 'delete' ? '削除する' : '再生成する'}
+        loading={confirming}
+        onConfirm={handleConfirmedAction}
+        onClose={() => setPendingAction(null)}
+      />
     </div>
   )
 }

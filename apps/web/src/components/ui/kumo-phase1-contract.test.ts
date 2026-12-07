@@ -120,9 +120,14 @@ describe('Kumo phase 1 migration contract', () => {
       '../scenarios/scenario-list.tsx',
     ]
     for (const file of migratedFiles.filter(({ path }) => destructivePages.includes(path))) {
+      // 独自改造: 確認の窓は共有の ConfirmDialog（中身は Kumo Dialog + alertdialog）でもよい
+      if (file.source.includes('@/components/ui/confirm-dialog')) continue
       expect(file.source, file.path).toContain('@cloudflare/kumo/components/dialog')
       expect(file.source, file.path).toContain('role="alertdialog"')
     }
+    const shared = readFileSync(fileURLToPath(new URL('./confirm-dialog.tsx', import.meta.url)), 'utf8')
+    expect(shared).toContain('@cloudflare/kumo/components/dialog')
+    expect(shared).toContain('role="alertdialog"')
   })
 
   it('keeps the active LINE account visible in the shared shell', () => {

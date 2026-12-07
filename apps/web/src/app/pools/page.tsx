@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { api } from '@/lib/api'
 import { getApiBase } from '@/lib/api-base'
 import Header from '@/components/layout/header'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
+import { useDialogs } from '@/components/ui/dialog-provider'
 import type { TrafficPool, PoolAccount, LineAccount } from '@line-crm/shared'
 import { Badge } from '@cloudflare/kumo/components/badge'
 import { Banner } from '@cloudflare/kumo/components/banner'
@@ -102,6 +104,7 @@ function PoolCard({
   const publicUrl = `${apiBase}/pool/${pool.slug}`
   const [copied, setCopied] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const dialogs = useDialogs()
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(publicUrl)
@@ -118,7 +121,7 @@ function PoolCard({
       setDeleteOpen(false)
       onChange()
     }
-    else alert(res.error ?? '削除に失敗しました')
+    else void dialogs.alert(res.error ?? '削除に失敗しました', { tone: 'error' })
   }
 
   return (
@@ -155,16 +158,15 @@ function PoolCard({
         </div>
       </div>
       <PoolAccountList poolId={pool.id} accounts={accounts} onChange={onChange} />
-      <Dialog.Root role="alertdialog" open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <Dialog>
-          <Dialog.Title>プールを削除しますか？</Dialog.Title>
-          <Dialog.Description className="mt-2">「{pool.name}」を削除します。この操作は取り消せません。</Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setDeleteOpen(false)}>キャンセル</Button>
-            <Button type="button" variant="destructive" onClick={onDelete}>削除</Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={deleteOpen}
+        title="プールを削除しますか？"
+        description={<>「{pool.name}」を削除します。この操作は取り消せません。</>}
+        confirmLabel="削除"
+        tone="danger"
+        onConfirm={onDelete}
+        onClose={() => setDeleteOpen(false)}
+      />
     </LayerCard>
   )
 }
@@ -248,16 +250,15 @@ function PoolAccountList({
           />
         </div>
       )}
-      <Dialog.Root role="alertdialog" open={removeTarget !== null} onOpenChange={(open) => { if (!open) setRemoveTarget(null) }}>
-        <Dialog>
-          <Dialog.Title>アカウントを外しますか？</Dialog.Title>
-          <Dialog.Description className="mt-2">このアカウントをプールの配信先から外します。</Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setRemoveTarget(null)}>キャンセル</Button>
-            <Button type="button" variant="destructive" onClick={onRemove}>外す</Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={removeTarget !== null}
+        title="アカウントを外しますか？"
+        description="このアカウントをプールの配信先から外します。"
+        confirmLabel="外す"
+        tone="danger"
+        onConfirm={onRemove}
+        onClose={() => setRemoveTarget(null)}
+      />
     </div>
   )
 }

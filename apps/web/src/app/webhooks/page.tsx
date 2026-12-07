@@ -7,6 +7,7 @@ import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
 import { ClipboardText } from '@cloudflare/kumo/components/clipboard-text'
 import { Dialog } from '@cloudflare/kumo/components/dialog'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 import { Empty } from '@cloudflare/kumo/components/empty'
 import { Input } from '@cloudflare/kumo/components/input'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
@@ -557,22 +558,16 @@ export default function WebhooksPage() {
         </Dialog>
       </Dialog.Root>
 
-      <Dialog.Root
-        role="alertdialog"
+      <ConfirmDialog
         open={deleteTarget !== null}
-        onOpenChange={(open) => { if (!open && !deleting) setDeleteTarget(null) }}
-      >
-        <Dialog size="base" className="p-6">
-          <Dialog.Title className="text-lg font-semibold text-kumo-strong">Webhookを削除しますか？</Dialog.Title>
-          <Dialog.Description className="mt-2 text-sm leading-6 text-kumo-subtle">
-            「{deleteTarget?.name ?? ''}」を削除します。この操作は取り消せません。
-          </Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Dialog.Close render={(props) => <Button {...props} type="button" variant="secondary" disabled={deleting}>キャンセル</Button>} />
-            <Button type="button" variant="destructive" loading={deleting} onClick={handleDelete}>削除する</Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+        title="Webhookを削除しますか？"
+        description={<>「{deleteTarget?.name ?? ''}」を削除します。この操作は取り消せません。</>}
+        confirmLabel="削除する"
+        tone="danger"
+        loading={deleting}
+        onConfirm={handleDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
 
       <CcPromptButton prompts={ccPrompts} />
     </div>

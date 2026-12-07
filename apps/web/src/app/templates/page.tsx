@@ -6,7 +6,7 @@ import { FloppyDiskIcon, PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/reac
 import { Badge } from '@cloudflare/kumo/components/badge'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 import { Empty } from '@cloudflare/kumo/components/empty'
 import { Input, InputArea } from '@cloudflare/kumo/components/input'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
@@ -568,24 +568,18 @@ export default function TemplatesPage() {
         </>
       ) : null}
 
-      <Dialog.Root
-        role="alertdialog"
+      <ConfirmDialog
         open={pendingDelete !== null}
-        onOpenChange={(open) => { if (!open && !deleting) setPendingDelete(null) }}
-      >
-        <Dialog size="base" className="p-6">
-          <Dialog.Title className="text-lg font-semibold text-kumo-strong">テンプレートを削除しますか？</Dialog.Title>
-          <Dialog.Description className="mt-2 text-sm leading-6 text-kumo-subtle">
-            {pendingDelete?.usageCount
-              ? `「${pendingDelete.name}」は${pendingDelete.usageCount}箇所で使用中です。削除すると参照が解除されます。`
-              : `「${pendingDelete?.name ?? ''}」を削除します。この操作は取り消せません。`}
-          </Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Dialog.Close render={(props) => <Button {...props} type="button" variant="secondary" disabled={deleting}>キャンセル</Button>} />
-            <Button type="button" variant="destructive" loading={deleting} onClick={() => void handleDelete()}>削除する</Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+        title="テンプレートを削除しますか？"
+        description={pendingDelete?.usageCount
+          ? `「${pendingDelete.name}」は${pendingDelete.usageCount}箇所で使用中です。削除すると参照が解除されます。`
+          : `「${pendingDelete?.name ?? ''}」を削除します。この操作は取り消せません。`}
+        confirmLabel="削除する"
+        tone="danger"
+        loading={deleting}
+        onConfirm={() => void handleDelete()}
+        onClose={() => setPendingDelete(null)}
+      />
 
       <CcPromptButton prompts={ccPrompts} />
     </div>

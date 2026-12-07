@@ -16,6 +16,7 @@ import { Input, InputArea } from '@cloudflare/kumo/components/input'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Loader } from '@cloudflare/kumo/components/loader'
 import { Table } from '@cloudflare/kumo/components/table'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 
 const EMPTY: Partial<BookingStaff> = {
   name: '',
@@ -180,9 +181,15 @@ export default function BookingStaffPage() {
       )}
 
       {editing && <Modal staff={editing} onSave={save} onClose={() => setEditing(null)} />}
-      <Dialog.Root role="alertdialog" open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
-        <Dialog><Dialog.Title>スタッフを削除しますか？</Dialog.Title><Dialog.Description className="mt-2">「{deleteTarget?.display_name}」を削除します。既存予約は維持されます。</Dialog.Description><div className="mt-6 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setDeleteTarget(null)}>キャンセル</Button><Button type="button" variant="destructive" onClick={remove}>削除</Button></div></Dialog>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="スタッフを削除しますか？"
+        description={<>「{deleteTarget?.display_name}」を削除します。既存予約は維持されます。</>}
+        confirmLabel="削除"
+        tone="danger"
+        onConfirm={remove}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }

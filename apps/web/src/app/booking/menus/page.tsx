@@ -18,6 +18,8 @@ import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Loader } from '@cloudflare/kumo/components/loader'
 import { Select } from '@cloudflare/kumo/components/select'
 import { Table } from '@cloudflare/kumo/components/table'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
+import { useDialogs } from '@/components/ui/dialog-provider'
 
 const EMPTY: Partial<BookingMenu> = {
   name: '',
@@ -33,6 +35,7 @@ const EMPTY: Partial<BookingMenu> = {
 
 export default function MenusPage() {
   const { selectedAccountId, selectedAccount } = useAccount()
+  const dialogs = useDialogs()
   const [items, setItems] = useState<BookingMenu[]>([])
   const [editing, setEditing] = useState<Partial<BookingMenu> | null>(null)
   const [loading, setLoading] = useState(true)
@@ -56,7 +59,7 @@ export default function MenusPage() {
         setCopiedMenuId((cur) => (cur === menuId ? null : cur))
       }, 2000)
     } catch {
-      window.prompt('コピーしてください:', url)
+      await dialogs.copy({ value: url })
     }
   }
 
@@ -210,7 +213,15 @@ export default function MenusPage() {
       )}
 
       {editing && <Modal menu={editing} tags={tags} onSave={save} onClose={() => setEditing(null)} />}
-      <Dialog.Root role="alertdialog" open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}><Dialog><Dialog.Title>メニューを削除しますか？</Dialog.Title><Dialog.Description className="mt-2">「{deleteTarget?.name}」を削除します。既存予約は維持されます。</Dialog.Description><div className="mt-6 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setDeleteTarget(null)}>キャンセル</Button><Button type="button" variant="destructive" onClick={remove}>削除</Button></div></Dialog></Dialog.Root>
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="メニューを削除しますか？"
+        description={<>「{deleteTarget?.name}」を削除します。既存予約は維持されます。</>}
+        confirmLabel="削除"
+        tone="danger"
+        onConfirm={remove}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }

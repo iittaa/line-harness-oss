@@ -6,7 +6,7 @@ import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { Badge } from '@cloudflare/kumo/components/badge'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 import { Empty } from '@cloudflare/kumo/components/empty'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Loader } from '@cloudflare/kumo/components/loader'
@@ -270,22 +270,16 @@ export default function AutoRepliesPage() {
         />
       ) : null}
 
-      <Dialog.Root
-        role="alertdialog"
+      <ConfirmDialog
         open={deleteTarget !== null}
-        onOpenChange={(open) => { if (!open && !deleting) setDeleteTarget(null) }}
-      >
-        <Dialog size="base" className="p-6">
-          <Dialog.Title className="text-lg font-semibold text-kumo-strong">自動返信ルールを削除しますか？</Dialog.Title>
-          <Dialog.Description className="mt-2 text-sm leading-6 text-kumo-subtle">
-            キーワード「{deleteTarget?.keyword ?? ''}」のルールを削除します。この操作は取り消せません。
-          </Dialog.Description>
-          <div className="mt-6 flex justify-end gap-2">
-            <Dialog.Close render={(props) => <Button {...props} type="button" variant="secondary" disabled={deleting}>キャンセル</Button>} />
-            <Button type="button" variant="destructive" loading={deleting} onClick={handleDelete}>削除する</Button>
-          </div>
-        </Dialog>
-      </Dialog.Root>
+        title="自動返信ルールを削除しますか？"
+        description={<>キーワード「{deleteTarget?.keyword ?? ''}」のルールを削除します。この操作は取り消せません。</>}
+        confirmLabel="削除する"
+        tone="danger"
+        loading={deleting}
+        onConfirm={handleDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }

@@ -9,6 +9,7 @@ import { useAccount } from '@/contexts/account-context'
 import Header from '@/components/layout/header'
 import { Button } from '@cloudflare/kumo/components/button'
 import { Switch } from '@cloudflare/kumo/components/switch'
+import { useDialogs } from '@/components/ui/dialog-provider'
 
 type ScenarioWithCount = Scenario & {
   stepCount?: number
@@ -25,6 +26,7 @@ interface AccountRow {
 export default function FriendAddSettingsPage() {
   const router = useRouter()
   const { selectedAccountId, setSelectedAccountId } = useAccount()
+  const dialogs = useDialogs()
   const [allRows, setRows] = useState<AccountRow[]>([])
   const rows = selectedAccountId
     ? allRows.filter(row => row.account.id === selectedAccountId)
@@ -121,10 +123,10 @@ export default function FriendAddSettingsPage() {
   }
 
   const handleCreateForAccount = async (accountId: string, accountName: string) => {
-    const name = window.prompt(
-      `${accountName} の friend_add シナリオの名前を入力してください`,
-      `${accountName} ウェルカム`,
-    )
+    const name = await dialogs.prompt({
+      title: `${accountName} の friend_add シナリオの名前を入力してください`,
+      defaultValue: `${accountName} ウェルカム`,
+    })
     if (!name || !name.trim()) return
 
     setError('')

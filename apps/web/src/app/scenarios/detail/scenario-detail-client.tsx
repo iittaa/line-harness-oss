@@ -17,10 +17,10 @@ import BulkPreviewModal from '@/components/scenarios/bulk-preview-modal'
 import { Banner } from '@cloudflare/kumo/components/banner'
 import { Button } from '@cloudflare/kumo/components/button'
 import { Checkbox } from '@cloudflare/kumo/components/checkbox'
-import { Dialog } from '@cloudflare/kumo/components/dialog'
 import { Input, InputArea } from '@cloudflare/kumo/components/input'
 import { Radio } from '@cloudflare/kumo/components/radio'
 import { Select } from '@cloudflare/kumo/components/select'
+import ConfirmDialog from '@/components/ui/confirm-dialog'
 
 type ScenarioWithSteps = Scenario & { steps: ScenarioStep[] }
 
@@ -830,8 +830,24 @@ export default function ScenarioDetailClient({ scenarioId }: { scenarioId: strin
         scenarioId={id}
         onClose={() => setPreviewOpen(false)}
       />
-      <Dialog.Root role="alertdialog" open={pendingConfirm !== null} onOpenChange={(open) => { if (!open) setPendingConfirm(null) }}><Dialog size="base" className="p-6"><Dialog.Title className="text-lg font-semibold text-kumo-strong">{pendingConfirmCopy?.title}</Dialog.Title><Dialog.Description className="mt-2 text-sm leading-6 text-kumo-subtle">{pendingConfirmCopy?.description}</Dialog.Description><div className="mt-6 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setPendingConfirm(null)}>キャンセル</Button><Button type="button" variant="primary" onClick={confirmPending}>{pendingConfirmCopy?.action}</Button></div></Dialog></Dialog.Root>
-      <Dialog.Root role="alertdialog" open={deleteStepTarget !== null} onOpenChange={(open) => { if (!open) setDeleteStepTarget(null) }}><Dialog><Dialog.Title>このステップを削除しますか？</Dialog.Title><Dialog.Description className="mt-2">配信内容と到達時アクションを削除します。</Dialog.Description><div className="mt-6 flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setDeleteStepTarget(null)}>キャンセル</Button><Button type="button" variant="destructive" onClick={() => { if (deleteStepTarget) void handleDeleteStep(deleteStepTarget) }}>削除</Button></div></Dialog></Dialog.Root>
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        title={pendingConfirmCopy?.title}
+        description={pendingConfirmCopy?.description}
+        confirmLabel={pendingConfirmCopy?.action}
+        tone="primary"
+        onConfirm={confirmPending}
+        onClose={() => setPendingConfirm(null)}
+      />
+      <ConfirmDialog
+        open={deleteStepTarget !== null}
+        title="このステップを削除しますか？"
+        description="配信内容と到達時アクションを削除します。"
+        confirmLabel="削除"
+        tone="danger"
+        onConfirm={() => { if (deleteStepTarget) void handleDeleteStep(deleteStepTarget) }}
+        onClose={() => setDeleteStepTarget(null)}
+      />
     </div>
   )
 }
