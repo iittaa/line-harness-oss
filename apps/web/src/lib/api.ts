@@ -1022,11 +1022,16 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(data),
       }),
-    send: (id: string, data: { content: string; messageType?: string }) =>
+    send: (id: string, data: { content: string; messageType?: string; scheduledAt?: string }) =>
       fetchApi<ApiResponse<unknown>>(`/api/chats/${id}/send`, {
         method: 'POST',
         body: JSON.stringify(data),
       }),
+    // 予約送信（独自改造）
+    scheduled: (id: string) =>
+      fetchApi<ApiResponse<{ id: string; messageType: string; content: string; scheduledAt: string }[]>>(`/api/chats/${id}/scheduled`),
+    cancelScheduled: (sid: string) =>
+      fetchApi<ApiResponse<null>>(`/api/chats/scheduled/${sid}`, { method: 'DELETE' }),
   },
   reminders: {
     list: (params?: { accountId?: string }) => {

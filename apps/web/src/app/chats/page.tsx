@@ -361,6 +361,10 @@ export default function ChatsPage() {
   // メッセージ表示領域を最大化する
   const [showImagePicker, setShowImagePicker] = useState(false)
   const [showComposerSettings, setShowComposerSettings] = useState(false)
+  // 予約送信（独自改造）。scheduleAt が入っていれば送信ボタンは予約になる
+  const [scheduleAt, setScheduleAt] = useState('')
+  const [showSchedule, setShowSchedule] = useState(false)
+  const [scheduled, setScheduled] = useState<{ id: string; messageType: string; content: string; scheduledAt: string }[]>([])
   const [showMobileMemo, setShowMobileMemo] = useState(false)
   const composerSettingsRef = useRef<HTMLDivElement | null>(null)
   const composerSettingsButtonRef = useRef<HTMLButtonElement | null>(null)
@@ -527,13 +531,24 @@ export default function ChatsPage() {
     if (friendId) setSelectedChatId(friendId)
   }, [])
 
+  const loadScheduled = useCallback(async (chatId: string) => {
+    try {
+      const res = await api.chats.scheduled(chatId)
+      setScheduled(res.success ? res.data : [])
+    } catch {
+      setScheduled([])
+    }
+  }, [])
+
   useEffect(() => {
+    setScheduled([])
     if (selectedChatId) {
       loadChatDetail(selectedChatId)
+      loadScheduled(selectedChatId)
     } else {
       setChatDetail(null)
     }
-  }, [selectedChatId, loadChatDetail])
+  }, [selectedChatId, loadChatDetail, loadScheduled])
 
   // Surface deep-linked chats in the sidebar even when the current account
   // filter or status filter would exclude them — otherwise the user replies
@@ -677,6 +692,32 @@ export default function ChatsPage() {
     sendLockRef.current = true
     setSending(true)
     try {
+      // --- 予約: 今は送らず、時刻が来たら Worker の見回りが送る ---
+      if (scheduleAt) {
+        const at = new Date(scheduleAt)
+        if (at.getTime() <= Date.now()) {
+          setError('予約の時刻が過ぎています。')
+          return
+        }
+        const scheduledAt = at.toISOString()
+        if (pendingImage && pendingImage.mode === 'line-image') {
+          const content = JSON.stringify({
+            originalContentUrl: pendingImage.originalContentUrl,
+            previewImageUrl: pendingImage.previewImageUrl,
+          })
+          await api.chats.send(sendingChatId, { messageType: 'image', content, scheduledAt })
+          setPendingImage(null)
+        }
+        if (messageContent.trim()) {
+          await api.chats.send(sendingChatId, { content: messageContent.trim(), scheduledAt })
+          setMessageContent('')
+        }
+        setScheduleAt('')
+        setShowSchedule(false)
+        await loadScheduled(sendingChatId)
+        window.dispatchEvent(new Event(UNANSWERED_REFRESH_EVENT))
+        return
+      }
       const now = new Date().toISOString()
       // --- Image send path (runs first when image is present) ---
       if (pendingImage && pendingImage.mode === 'line-image') {
@@ -1255,6 +1296,44 @@ export default function ChatsPage() {
                     </div>
                   </div>
                 )}
+                {scheduled.length > 0 && (
+                  <ul className="mb-2 space-y-1 text-xs text-gray-600">
+                    {scheduled.map((m) => (
+                      <li key={m.id} className="flex items-center gap-2">
+                        <span className="shrink-0 font-medium">
+                          {new Date(m.scheduledAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' })} に予約
+                        </span>
+                        <span className="truncate">{m.messageType === 'image' ? '[画像]' : m.content}</span>
+                        <Button type="button" size="xs" variant="ghost" className="ml-auto shrink-0"
+                          onClick={async () => {
+                            try {
+                              await api.chats.cancelScheduled(m.id)
+                            } catch {
+                              setError('予約の取り消しに失敗しました（もう送られた可能性があります）。')
+                            }
+                            if (selectedChatId) await loadScheduled(selectedChatId)
+                            window.dispatchEvent(new Event(UNANSWERED_REFRESH_EVENT))
+                          }}
+                        >
+                          取り消す
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {showSchedule && (
+                  <div className="mb-2 flex items-center gap-2 text-xs text-gray-600">
+                    <label htmlFor="chat-schedule-at">送る日時</label>
+                    <input
+                      id="chat-schedule-at"
+                      type="datetime-local"
+                      value={scheduleAt}
+                      onChange={(e) => setScheduleAt(e.target.value)}
+                      className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                    />
+                    <span className="text-gray-400">5分ごとに送るので、数分ずれます</span>
+                  </div>
+                )}
                 {(showImagePicker || pendingImage) && (
                   <div className="mb-2">
                     <ImageUploader
@@ -1333,6 +1412,22 @@ export default function ChatsPage() {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                       </svg>
                     </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      shape="square"
+                      variant={showSchedule || scheduleAt ? 'primary' : 'ghost'}
+                      onClick={() => {
+                        if (showSchedule) setScheduleAt('')
+                        setShowSchedule((v) => !v)
+                      }}
+                      title="日時を決めて予約"
+                      aria-label="予約送信"
+                    >
+                      <svg className="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    </Button>
                     <span className="ml-auto mr-2 hidden sm:inline text-[11px] text-gray-300 select-none">
                       {sendMode === 'enter' ? 'Enter で送信' : 'Shift+Enter で送信'}
                     </span>
@@ -1343,7 +1438,7 @@ export default function ChatsPage() {
                       onClick={handleSendMessage}
                       disabled={sending || (!messageContent.trim() && !pendingImage)}
                     >
-                      送信
+                      {scheduleAt ? '予約' : '送信'}
                     </Button>
                   </div>
                 </div>
